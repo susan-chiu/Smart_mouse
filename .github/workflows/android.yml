@@ -9,7 +9,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # App 生產線看板：回報打包站狀態。網址與公開金鑰本來就公開；
+      # PIPELINE_TOKEN 是這個 App 專用的回報金鑰，沒設定時會略過回報，不影響建置。
+      PIPELINE_URL: https://bjhbckhmcbxfjwynvarz.supabase.co
+      PIPELINE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJqaGJja2htY2J4Zmp3eW52YXJ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MzE5MDksImV4cCI6MjExMjAwNzkwOX0.H3pmu7dQTPWa9dpgXdJaJwgy1h2OSs_saXlKHZuA1no
+      PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Report build start to pipeline board
+        if: env.PIPELINE_TOKEN != ''
+        env:
+          TRIGGER: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'push' }}
+        run: |
+          body=$(jq -n --arg t "$PIPELINE_TOKEN" --arg sum "開始建置 ${GITHUB_SHA::7}" \
+            --arg url "$RUN_URL" --arg trg "$TRIGGER" \
+            '{p_token:$t, p_stage:"build", p_status:"running", p_summary:$sum, p_log_url:$url, p_trigger:$trg}')
+          curl -fsS -X POST "$PIPELINE_URL/rest/v1/rpc/report_stage" \
+            -H "apikey: $PIPELINE_KEY" -H "Authorization: Bearer $PIPELINE_KEY" \
+            -H "Content-Type: application/json" -d "$body" \
+            || echo "::warning::回報看板失敗（不影響建置）"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -52,3 +72,20 @@ jobs:
           name: smartsats-aab
           path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Report build result to pipeline board
+        if: always() && env.PIPELINE_TOKEN != ''
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = "success" ]; then
+            st=passed; sum="AAB 建置完成 ${GITHUB_SHA::7}"
+          else
+            st=failed; sum="建置失敗（${JOB_STATUS}），請看執行紀錄"
+          fi
+          body=$(jq -n --arg t "$PIPELINE_TOKEN" --arg st "$st" --arg sum "$sum" --arg url "$RUN_URL" \
+            '{p_token:$t, p_stage:"build", p_status:$st, p_summary:$sum, p_log_url:$url}')
+          curl -fsS -X POST "$PIPELINE_URL/rest/v1/rpc/report_stage" \
+            -H "apikey: $PIPELINE_KEY" -H "Authorization: Bearer $PIPELINE_KEY" \
+            -H "Content-Type: application/json" -d "$body" \
+            || echo "::warning::回報看板失敗（不影響建置）"

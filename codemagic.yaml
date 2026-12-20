@@ -1,0 +1,43 @@
+# 聰明鼠 iOS：Codemagic 雲端建置 → 上傳 TestFlight
+# 第一次使用前，在 Codemagic 的 Team settings 完成：
+#   1. Integrations → App Store Connect：新增 API 金鑰，名稱填「SmartSats ASC」
+#   2. Code signing identities：用上面的金鑰產生 Apple Distribution 憑證
+#      與 App Store 描述檔（bundle id: io.github.susanchiu.smartsats）
+workflows:
+  ios-release:
+    name: iOS 建置並上傳 TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: SmartSats ASC
+    environment:
+      node: 22
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: io.github.susanchiu.smartsats
+    scripts:
+      - name: 安裝套件
+        script: npm ci
+      - name: 準備網頁資源並同步到 iOS 專案
+        script: npm run ios:sync
+      - name: 套用簽署設定
+        script: xcode-project use-profiles
+      - name: 設定建置編號
+        script: |
+          cd ios/App
+          agvtool new-version -all "$BUILD_NUMBER"
+      - name: 建置 IPA
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            || (grep -h -B2 -A6 error: /tmp/xcodebuild_logs/*.log | head -80; tail -25 /tmp/xcodebuild_logs/*.log; exit 1)
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

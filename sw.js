@@ -1,7 +1,7 @@
 // 聰明鼠 service worker
-// 頁面：先抓網路（才拿得到每日更新的價格），斷線時用快取。
+// 頁面與 data/prices.json：先抓網路（才拿得到每日更新的價格），斷線時用快取。
 // 字型與圖示：先用快取，背景再更新。
-const CACHE = 'smartsats-v1';
+const CACHE = 'smartsats-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './privacy.html'];
 
 self.addEventListener('install', e => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
 
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' || new URL(req.url).pathname.endsWith('/data/prices.json')) {
     e.respondWith(
       fetch(req)
         .then(res => {

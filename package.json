@@ -1,0 +1,17 @@
+{
+  "name": "smart-sats",
+  "private": true,
+  "version": "1.0.0",
+  "description": "聰明鼠 Smart Sats — iOS 打包（Capacitor）",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "ios:sync": "npm run build && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  }
+}

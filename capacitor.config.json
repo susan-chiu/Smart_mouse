@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.susanchiu.smartsats",
+  "appName": "聰明鼠",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#FFF4F9",
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

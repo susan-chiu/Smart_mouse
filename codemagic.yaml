@@ -1,43 +1,53 @@
-# 聰明鼠 iOS：Codemagic 雲端建置 → 上傳 TestFlight
-# 第一次使用前，在 Codemagic 的 Team settings 完成：
-#   1. Integrations → App Store Connect：新增 API 金鑰，名稱填「SmartSats ASC」
-#   2. Code signing identities：用上面的金鑰產生 Apple Distribution 憑證
-#      與 App Store 描述檔（bundle id: io.github.susanchiu.smartsats）
+# 聰明鼠 — Codemagic iOS 打包設定（和脆一下、謎匣同一套）
+# 沒有自動觸發：到 Codemagic 按 Start new build 才會跑，不會偷用免費分鐘數。
 workflows:
   ios-release:
-    name: iOS 建置並上傳 TestFlight
-    max_build_duration: 60
+    name: 聰明鼠 iOS（TestFlight）
     instance_type: mac_mini_m2
+    max_build_duration: 60
+    cache:
+      cache_paths:
+        - $HOME/.npm
     integrations:
-      app_store_connect: SmartSats ASC
+      app_store_connect: subverse_asc   # 沿用同一個 Apple 帳號的金鑰
     environment:
-      node: 22
-      xcode: latest
       ios_signing:
         distribution_type: app_store
         bundle_identifier: io.github.susanchiu.smartsats
+      xcode: 26.6   # 釘住版本：會考練習 APP 用 Xcode 27.2 建出來一啟動就當機
+      node: 22
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        APP_STORE_APPLE_ID: "6852436232"   # 聰明鼠在 App Store Connect 的 App ID（build 號自動從 TestFlight 最新版 +1）
     scripts:
-      - name: 安裝套件
-        script: npm ci
-      - name: 準備網頁資源並同步到 iOS 專案
-        script: npm run ios:sync
-      - name: 套用簽署設定
-        script: xcode-project use-profiles
-      - name: 設定建置編號
+      - name: 安裝套件並同步
         script: |
-          cd ios/App
-          agvtool new-version -all "$BUILD_NUMBER"
+          npm ci
+          npm run ios:sync
+      - name: 套用簽章
+        script: xcode-project use-profiles
+      - name: 設定 build 號
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          NEXT=$((${LATEST:-0} + 1))
+          echo "CFBundleVersion = $NEXT"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT;/g" "$XCODE_PROJECT/project.pbxproj"
+      - name: 檢查專案檔
+        script: |
+          plutil -lint ios/App/App/PrivacyInfo.xcprivacy ios/App/App/Info.plist "$XCODE_PROJECT/project.pbxproj"
+          test -f ios/App/App/public/index.html && echo "✓ 網頁已打包" || { echo "✗ 網頁沒有打包進去"; exit 1; }
       - name: 建置 IPA
         script: |
-          xcode-project build-ipa \
-            --project ios/App/App.xcodeproj \
-            --scheme App \
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" \
             || (grep -h -B2 -A6 error: /tmp/xcodebuild_logs/*.log | head -80; tail -25 /tmp/xcodebuild_logs/*.log; exit 1)
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing:
+      email:
+        recipients:
+          - yskyskygirl19830613@gmail.com
       app_store_connect:
         auth: integration
         submit_to_testflight: true
-        submit_to_app_store: false

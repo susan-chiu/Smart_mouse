@@ -36,6 +36,10 @@ workflows:
       - name: 檢查專案檔
         script: |
           plutil -lint ios/App/App/PrivacyInfo.xcprivacy ios/App/App/Info.plist "$XCODE_PROJECT/project.pbxproj"
+          test -f ios/App/App/public/ads.js || { echo "✗ 廣告程式沒有打包進去"; exit 1; }
+          if grep -q 3940256099942544 ios/App/App/Info.plist || grep -qE "(rewarded|banner): ''" app/ads.js; then
+            echo "⚠ 還在用 Google 測試廣告：可以上 TestFlight 測試，但不要拿這一版送審"
+          fi
           test -f ios/App/App/public/index.html && echo "✓ 網頁已打包" || { echo "✗ 網頁沒有打包進去"; exit 1; }
       - name: 建置 IPA
         script: |

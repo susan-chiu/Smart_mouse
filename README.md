@@ -16,3 +16,10 @@
 
 - `npm run ios:sync`：把網頁檔案複製到 `www/` 並同步到 `ios/` 專案
 - `codemagic.yaml` 的 `ios-release` workflow：建置並上傳 TestFlight
+
+## iOS 廣告（AdMob）
+
+- 程式在 `app/ads.js`，只打包進 iOS App；網頁版與 Android 版沒有廣告。
+- 獎勵式影片：任務頁「看短片拿橡實」，每次 +10、每天 3 次。橫幅：畫面底部，演練頁與對話框開啟時隱藏。
+- **送審前**：把 `app/ads.js` 的 `LIVE` 兩個廣告單元 ID、`ios/App/App/Info.plist` 的 `GADApplicationIdentifier` 換成正式 ID。目前是 Google 測試 ID。
+- App Store Connect「App 隱私權」要宣告：大概位置、廣告資料、產品互動；用途「第三方廣告」；不連結身分、不用於追蹤。

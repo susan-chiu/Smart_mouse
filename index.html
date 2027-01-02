@@ -356,6 +356,12 @@ body{padding-block:0 calc(96px + env(safe-area-inset-bottom,0px))}
 .s-spring{background:#FBE3EC;color:#B2456E} .s-summer{background:#DFF1D2;color:#2F7A35} .s-autumn{background:#F8E3C7;color:#A8571A} .s-winter{background:#E1EEF4;color:#3D6E85}
 @media (max-width:380px){.hud-lv{min-width:56px}.xp{width:60px}.season-chip{display:none}}
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;justify-content:space-around;gap:2px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);box-shadow:0 -6px 20px -12px rgba(0,0,0,.35);border-top:1px solid var(--line)}
+.has-ad .bnav{bottom:calc(var(--adh,0px) + env(safe-area-inset-bottom,0px));padding-bottom:16px}
+.has-ad .bnav::after{content:"";position:absolute;left:0;right:0;top:100%;height:calc(var(--adh,0px) + env(safe-area-inset-bottom,0px));background:var(--panel)}
+body.has-ad{padding-bottom:calc(106px + var(--adh,0px) + env(safe-area-inset-bottom,0px))}
+.adcard{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:14px 0;padding:12px 14px;border:2px dashed var(--line);border-radius:18px}
+.adcard span{display:block;font-size:.85rem;color:var(--muted)}
+.adcard .btn{flex:none}
 .bnav button{all:unset;cursor:pointer;flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:14px;color:var(--muted);font-size:.72rem;font-weight:700}
 .bnav button.on{color:var(--cyan);background:var(--cyan-soft)}
 .bnav button:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
@@ -1658,7 +1664,25 @@ const QUESTS=[
  {id:'rebal',r:5,g:'%',t:()=>KX[lang].qRebal,ok:()=>!!G.flags.rebal}];
 const LVT=[0,30,70,120,180,250,335];
 const earned=()=>QUESTS.filter(q=>G.claimed.includes(q.id)).reduce((a,q)=>a+q.r,0);
-const balance=()=>earned()-G.spent;
+/* 看短片拿橡實（只有 iOS App 有 window.SmartAds）：只加橡實，不影響等級與徽章 */
+const AD_R=10,AD_MAX=3,ADS=window.SmartAds||null;
+const AX={zh:{t:'看短片拿橡實',left:n=>`看完一段廣告 +${AD_R} 顆，今天還有 ${n} 次`,none:'今天的次數用完了，明天再來',btn:'看短片',load:'載入中…',fail:'現在沒有短片，晚點再試',closed:'短片沒看完，這次沒有橡實',lead:'完成任務就能拿橡實和徽章。等級和徽章只看學習與安全習慣，買多買少都不會影響。',priv:['不需要註冊，我們自己不收集你的個人資料。','App 內的廣告由 Google AdMob 提供，只要求非個人化廣告。Google 可能會處理大概位置與廣告互動資料。','你的糧倉紀錄、計畫書、規則和遊戲進度只存在這台裝置，不會傳給廣告商。','移除 App 或換裝置，這些紀錄就會消失，請記得備份。']},
+ en:{t:'Watch a video for acorns',left:n=>`+${AD_R} acorns per ad, ${n} left today`,none:'No more today. Come back tomorrow',btn:'Watch',load:'Loading…',fail:'No video right now. Try again later',closed:'Video not finished, so no acorns this time',lead:'Complete quests to earn acorns and badges. Levels and badges come only from learning and safe habits; how much you buy never counts.',priv:['No sign-up is needed, and we do not collect your personal data ourselves.','Ads in the app come from Google AdMob. We request only non-personalized ads. Google may process your approximate location and ad interactions.','Your stash log, plan, rules and game progress stay on this device and are never sent to advertisers.','Removing the app or switching devices erases them, so keep a backup.']},
+ ja:{t:'動画を見てどんぐりをもらう',left:n=>`広告1本で +${AD_R} 個、今日はあと${n}回`,none:'今日の分は終わりです。また明日',btn:'動画を見る',load:'読み込み中…',fail:'今は動画がありません。あとで試してください',closed:'動画が途中で終わったため、どんぐりはもらえません',lead:'クエストをクリアするとどんぐりとバッジがもらえます。レベルとバッジは学習と安全な習慣だけで決まり、購入額は関係ありません。',priv:['登録は不要で、私たち自身が個人情報を収集することはありません。','アプリ内の広告は Google AdMob が提供し、パーソナライズされない広告のみをリクエストします。Google がおおよその位置情報と広告の操作データを処理する場合があります。','貯蔵庫の記録、計画書、ルール、ゲームの進行はこの端末にだけ保存され、広告主には送られません。','アプリの削除や機種変更で消えるため、バックアップしてください。']}};
+const adLeft=()=>G.adDay===todayLocal()?Math.max(0,AD_MAX-(G.adN||0)):AD_MAX;
+function adHTML(){if(!ADS)return '';const x=AX[lang],n=adLeft();
+  return `<div class="adcard"><div><b>${esc(x.t)}</b><span>${esc(n?x.left(n):x.none)}</span></div><button class="btn sm" data-ad="1" ${n?'':'disabled'}>${esc(x.btn)}</button></div>`;}
+async function watchAd(b){if(!ADS||!adLeft())return;b.disabled=true;b.textContent=AX[lang].load;
+  const res=await ADS.rewarded();
+  if(res==='reward'){G.adN=(G.adDay===todayLocal()?G.adN||0:0)+1;G.adDay=todayLocal();G.adA=(G.adA||0)+AD_R;saveG();SND.reward();setMood('happy');
+    toast(`<span class="t-ic">${ACORN(true)}</span><div><b>${GX[lang].earned(AD_R)}</b></div>`);}
+  else toast(`<div><b>${esc(res==='none'?AX[lang].fail:AX[lang].closed)}</b></div>`);
+  renderHUD();if(TABS[tab]==='quests')renderQuests();}
+/* 橫幅：演練頁（避免廣告和詐騙題目混淆）與對話框開啟時不顯示 */
+const NOAD=['drill','custody'];
+let adsOn=false; /* 首次畫面與免責聲明處理完才開始要廣告 */
+function syncBanner(){if(ADS&&adsOn)ADS.banner(!NOAD.includes(TABS[tab])&&$('modal').hidden)}
+const balance=()=>earned()+(G.adA||0)-G.spent;
 function levelInfo(){const e=earned();let lv=1;for(let k=0;k<LVT.length;k++)if(e>=LVT[k])lv=k+1;const lo=LVT[lv-1],hi=LVT[lv]??LVT[LVT.length-1];return {lv,e,frac:hi>lo?(e-lo)/(hi-lo):1}}
 const stageOf=lv=>lv<=2?1:lv<=4?2:3;
 function checkQuests(){const fresh=QUESTS.filter(q=>!G.claimed.includes(q.id)&&q.ok());if(!fresh.length)return;
@@ -1924,9 +1948,9 @@ function renderMapPage(){const t=T[lang],li=levelInfo();
    `<div class="mapwrap" id="map">${mapSVG()}</div><div id="lvl"></div>`;
   renderAlerts();renderToday();renderTip();renderTicker();renderCourse();setTimeout(checkQuests,0);}
 function renderQuests(){const gx=GX[lang],q=gx.q,wr=gx.wr,done=QUESTS.filter(x=>G.claimed.includes(x.id)).length,bal=balance();
-  let h=`<section class="panel"><div class="eyebrow">${EB[lang].quests}</div><h2>${q.title}</h2><p class="lead">${q.lead}</p><div class="qprog"><span>${esc(q.progress(done,QUESTS.length))}</span><div class="xp big"><i style="width:${(done/QUESTS.length*100).toFixed(0)}%"></i></div></div>
+  let h=`<section class="panel"><div class="eyebrow">${EB[lang].quests}</div><h2>${q.title}</h2><p class="lead">${ADS?AX[lang].lead:q.lead}</p><div class="qprog"><span>${esc(q.progress(done,QUESTS.length))}</span><div class="xp big"><i style="width:${(done/QUESTS.length*100).toFixed(0)}%"></i></div></div>
    <div class="qgrid">${QUESTS.map(x=>{const on=G.claimed.includes(x.id);return `<div class="qcard ${on?'on':''}"><div class="medal">${MEDAL(x.g,on)}</div><div class="qt"><b>${esc(x.t())}</b><span>${esc(q.reward(x.r))}</span></div><span class="qs">${on?q.done:q.todo}</span></div>`}).join('')}</div></section>
-   <section class="panel"><div class="eyebrow">${EB[lang].wardrobe}</div><h2>${wr.title}</h2><p class="lead">${wr.lead}</p>
+   <section class="panel"><div class="eyebrow">${EB[lang].wardrobe}</div><h2>${wr.title}</h2><p class="lead">${wr.lead}</p>${adHTML()}
    <div class="wardrobe"><div class="wr-sq">${SQ(3,false,'happy')}<div class="wr-bal">${ACORN(true)}<b>${esc(wr.balance(bal))}</b></div></div>
    <div class="wr-items">${['hat','scarf','bag','glasses'].map(c=>`<div class="wr-cat"><div class="wr-ch">${wr.cat[c]}</div>${ITEMS.filter(it=>it.cat===c).map(it=>{const own=G.owned.includes(it.id),on=G.wear[c]===it.id;
      return `<div class="wr-it ${on?'on':''}"><div class="wr-prev">${SQ(3,false,null,{hat:c==='hat'?it.id:null,scarf:c==='scarf'?it.id:null,bag:c==='bag'?it.id:null,glasses:c==='glasses'?it.id:null})}</div><b>${esc(gx.items[it.id])}</b>
@@ -1985,7 +2009,7 @@ function aboutHTML(){const x=LX[lang];
   return `<h3 class="sth" style="margin-top:22px">${x.aboutT}</h3><p class="muted">${esc(x.about)}</p>
    <div class="srcbox"><b>${x.dataT}</b><ul>${SRC.map(s=>`<li><a href="${s[2]}" target="_blank" rel="noopener">${esc(s[0])}</a> · <a href="${s[3]}" target="_blank" rel="noopener">${s[1]}</a></li>`).join('')}</ul>
    <p>${esc(x.derived)} <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p><p>${esc(x.noAff)}</p></div>
-   <h3 class="sth" style="margin-top:18px">${x.privT}</h3><ul class="plist">${x.priv.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>
+   <h3 class="sth" style="margin-top:18px">${x.privT}</h3><ul class="plist">${(ADS?AX[lang].priv:x.priv).map(p=>`<li>${esc(p)}</li>`).join('')}</ul>
    <div class="presets" style="margin-top:12px"><button class="pchip" data-modal="dis">${x.reDis}</button><button class="pchip" data-modal="tour">${x.reTour}</button></div>`;}
 function staleHTML(){const last=Date.parse(DATA.lastDate+'T00:00:00Z'),now=Date.parse(todayLocal()+'T00:00:00Z'),n=Math.round((now-last)/864e5);
   return n>2?`<div class="stale">${esc(LX[lang].stale(DATA.lastDate,n))}</div>`:''}
@@ -2288,6 +2312,7 @@ function render(){
   document.documentElement.lang={zh:'zh-Hant',en:'en',ja:'ja'}[lang];
   $('foot').innerHTML=`${esc(APPNAME[lang])} · ${esc(t.foot)}<br>${esc(LX[lang].attrShort)} · <button class="linkbtn" data-tab="${TABS.indexOf('settings')}">${esc(LX[lang].more)}</button>`; document.title=APPNAME[lang];
   renderHUD(); renderNav(); renderStoreWarn(); applySeason(); initDecor(); if(!$('bunting').innerHTML)$('bunting').innerHTML=buntingSVG();
+  syncBanner();
   const p=TABS[tab];
   if(p==='course') renderMapPage();
   else ({stash:renderStash,quests:renderQuests,tools:renderTools,settings:renderSettings,drill:renderDrill,custody:renderCustody,backtest:renderBacktest,signal:renderSignal,plan:renderPlan,glossary:renderGlossary,myths:renderMyths})[p]();
@@ -2327,6 +2352,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-dismiss]')){ST.dismiss=todayLocal().slice(0,7); saveStash(); renderAlerts(); return;}
   const sm=e.target.closest('[data-sgm]'); if(sm){SG.mode=sm.dataset.sgm; document.querySelectorAll('[data-sgm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sgm===SG.mode)); drawSignal(); return;}
   const yr=e.target.closest('[data-yr]'); if(yr){B.from=MONTHS[MONTHS.length-1-(+yr.dataset.yr)*12]; renderBacktest(); return;}
+  const wa=e.target.closest('[data-ad]'); if(wa){if(!wa.disabled)watchAd(wa); return;}
   const by=e.target.closest('[data-buy]'); if(by&&!by.disabled){const it=ITEMS.find(x=>x.id===by.dataset.buy); if(it&&balance()>=it.cost&&!G.owned.includes(it.id)){G.spent+=it.cost;G.owned.push(it.id);G.wear[it.cat]=it.id;saveG();SND.reward();setMood('happy');renderHUD();renderQuests();} return;}
   const wb=e.target.closest('[data-wear]'); if(wb){const it=ITEMS.find(x=>x.id===wb.dataset.wear); if(it){G.wear[it.cat]=G.wear[it.cat]===it.id?null:it.id;saveG();SND.tap();renderHUD();renderQuests();} return;}
   const ml=e.target.closest('[data-mlang]'); if(ml){lang=ml.dataset.mlang; save(); render(); showModal($('modal').dataset.kind||'dis'); return;}
@@ -2342,7 +2368,7 @@ document.addEventListener('click',e=>{
   const sn=e.target.closest('[data-sound]'); if(sn){G.sound=sn.dataset.sound==='1'; saveG(); SND.tap(); render(); return;}
   const rs=e.target.closest('[data-reset]'); if(rs){const a=rs.dataset.reset;
     if(a==='ask')RESETQ=true; else if(a==='no')RESETQ=false;
-    else if(a==='yes'){RESETQ=false; S.passed=Array(N).fill(false); S.answers={}; save(); const keep=G.sound; Object.assign(G,{claimed:[],spent:0,owned:[],wear:{hat:null,scarf:null,bag:null,glasses:null},flags:{},sound:keep}); saveG(); cur=0; D.i=0;D.picked=null;D.right=0; newCustody(); toast(`<div><b>${esc(GX[lang].set.resetDone)}</b></div>`);
+    else if(a==='yes'){RESETQ=false; S.passed=Array(N).fill(false); S.answers={}; save(); const keep=G.sound; Object.assign(G,{claimed:[],spent:0,adA:0,owned:[],wear:{hat:null,scarf:null,bag:null,glasses:null},flags:{},sound:keep}); saveG(); cur=0; D.i=0;D.picked=null;D.right=0; newCustody(); toast(`<div><b>${esc(GX[lang].set.resetDone)}</b></div>`);
       /* quests already satisfied by stash/plan/rule will be re-earned */ }
     render(); return;}
 });
@@ -2353,6 +2379,7 @@ try{const h=location.hash.replace('#',''); if(TABS.includes(h)&&h!=='course')tab
 if(!/^#level/.test(location.hash)){const f=S.passed.findIndex(p=>!p);cur=f<0?N-1:f;}
 render();
 if(!lsGet('c101agree'))showModal('dis'); else if(!lsGet('c101tour')){TOURI=0;showModal('tour')}
+if(ADS){adsOn=true;new MutationObserver(syncBanner).observe($('modal'),{attributes:true,attributeFilter:['hidden']});syncBanner();}
 /* 背景抓最新價格；剛開啟（5 秒內、沒開對話框）就直接套用，否則下次開啟時套用 */
 (()=>{const t0=Date.now();
   fetch(PX_URL,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{
